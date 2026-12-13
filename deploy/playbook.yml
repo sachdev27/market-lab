@@ -1,0 +1,33 @@
+# Dev setup on this Mac:   ansible-playbook -i deploy/inventory.ini deploy/playbook.yml -l localhost
+# Deploy to the server:    ansible-playbook -i deploy/inventory.ini deploy/playbook.yml -l server
+- name: Run the dev copy on this machine
+  hosts: localhost
+  connection: local
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: Build and start in Docker
+      ansible.builtin.command: docker compose up -d --build
+      args:
+        chdir: "{{ playbook_dir | dirname }}"
+      changed_when: true
+
+- name: Deploy to the server (Mac mini, Docker Desktop)
+  hosts: server
+  vars:
+    app_dir: "{{ ansible_facts.env.HOME }}/market-lab"
+  environment:
+    PATH: "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"   # non-login SSH does not find docker
+  tasks:
+    - name: Copy the code and .env from this machine (data/ on the server is left alone)
+      ansible.posix.synchronize:
+        src: "{{ playbook_dir | dirname }}/"
+        dest: "{{ app_dir }}/"
+        delete: true
+        rsync_opts: [--exclude=.git, --exclude=.venv, --exclude=data, --exclude=__pycache__, --exclude=.DS_Store]
+
+    - name: Build and start the app and the Cloudflare tunnel
+      ansible.builtin.command: docker compose --profile tunnel up -d --build
+      args:
+        chdir: "{{ app_dir }}"
+      changed_when: true

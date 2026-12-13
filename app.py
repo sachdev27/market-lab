@@ -30,6 +30,7 @@ from lab import angel as AN
 
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("MARKETLAB_PORT", "8810"))
+HOST = os.environ.get("MARKETLAB_HOST", "127.0.0.1")   # 0.0.0.0 only inside Docker
 _C = {}
 
 
@@ -562,4 +563,4 @@ if __name__ == "__main__":
             if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
                 return                      # a browser tab closed or reloaded: nothing to report
             super().handle_error(request, client_address)
-    Server(("127.0.0.1", PORT), Handler).serve_forever()
+    Server((HOST, PORT), Handler).serve_forever()

@@ -1,0 +1,21 @@
+services:
+  market-lab:
+    build: .
+    mem_limit: 1536m            # peak seen on first run (download + backtest): about 800 MB
+    cpus: 2
+    ports:
+      - "127.0.0.1:8810:8810"   # this machine only: the app has no login
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  cloudflared:
+    mem_limit: 128m
+    cpus: 0.5
+    image: cloudflare/cloudflared:latest
+    pull_policy: always         # every deploy fetches the newest release
+    profiles: [tunnel]          # server only: the same token on two machines splits the traffic between them
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}   # from .env (not in git)
+    restart: unless-stopped
