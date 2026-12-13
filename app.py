@@ -439,7 +439,7 @@ class Handler(SimpleHTTPRequestHandler):
                 AN.set_mode(body.get("mode"))
                 return self.send_json({"ok": True, **AN.public_status()})
             if u.path == "/api/rt/forget":
-                AN.forget_keys()
+                AN.forget_keys(body.get("provider", "angel"))
                 return self.send_json({"ok": True, **AN.public_status()})
         except ValueError as e:
             return self.send_json({"ok": False, "error": str(e)}, 400)
@@ -528,7 +528,7 @@ def boot():
         syms = {p.stem for p in (M.DATA / "bars" / "1d").glob("*.pkl")} | set(U.U.get("list") or {}) | set(F.STATE.get("meta") or {})
         return sorted(s for s in syms if s not in AN.INDEX_TOKENS and s != "INDIAVIX" and not s.startswith("NIFTY"))[:990]
     threading.Thread(target=AN.run, args=(live_symbols,), kwargs={"log": log}, daemon=True).start()
-    log("live prices: " + ("your Angel One account (real-time)" if AN.enabled() else "free public data (change it with the Live prices button)"))
+    log("live prices: " + (f"your {AN.mode()} account (real-time)" if AN.enabled() else "free public data (change it with the Live prices button)"))
 
 
     def slow():

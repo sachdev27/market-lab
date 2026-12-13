@@ -53,14 +53,14 @@ html.dark{filter:invert(.92) hue-rotate(180deg)}
 /* Live prices: choose the data source */
 #lpm{position:fixed;inset:0;z-index:200;display:none;align-items:flex-start;justify-content:center;background:rgba(15,20,30,.45);overflow:auto;padding:40px 16px}
 #lpm.on{display:flex}
-#lpm .box{width:min(980px,100%);background:#fff;border-radius:14px;box-shadow:0 30px 80px -30px rgba(0,0,0,.5);font:13px/1.5 Inter,system-ui,sans-serif;color:#141a26}
+#lpm .box{width:min(1280px,100%);background:#fff;border-radius:14px;box-shadow:0 30px 80px -30px rgba(0,0,0,.5);font:13px/1.5 Inter,system-ui,sans-serif;color:#141a26}
 #lpm .hd{display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid #e6e9ef}
 #lpm .hd h2{margin:0;font:700 18px Inter,system-ui,sans-serif;flex:1}
 #lpm .x{border:0;background:none;font-size:22px;line-height:1;color:#6b7487;cursor:pointer;padding:4px 8px}
 #lpm .now{padding:12px 22px;background:#f6f8fa;border-bottom:1px solid #e6e9ef;font-size:12.5px;color:#3d4657}
 #lpm .now b{color:#141a26}
-#lpm .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:18px 22px}
-@media (max-width:760px){#lpm .cols{grid-template-columns:1fr}}
+#lpm .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:18px 22px}
+@media (max-width:1000px){#lpm .cols{grid-template-columns:1fr}}
 #lpm .opt{border:1.5px solid #e1e5ec;border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
 #lpm .opt.sel{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.10)}
 #lpm .opt h3{margin:0;font:700 15px Inter,system-ui,sans-serif;display:flex;align-items:center;gap:8px}
@@ -145,6 +145,29 @@ html.dark{filter:invert(.92) hue-rotate(180deg)}
     <div class="safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
      <div>Your keys stay on <b>this computer only</b>, in <code>data/settings.json</code>. They are sent to one place: Angel One's own login server. This page never shows them again, and the <code>data</code> folder is never uploaded to GitHub.</div></div>
    </div>
+   <div class="opt" id="opt-upstox">
+    <h3>3. Your own Upstox API <span class="tag b">Real-time</span></h3>
+    <div class="k">Benefits</div>
+    <ul>
+     <li><b>Tick-by-tick prices</b> through the Upstox market data feed, for the same stocks and indices</li>
+     <li>One token to paste, valid for <b>one year</b>: no daily login</li>
+     <li>The Analytics Token is <b>read-only</b>: it cannot place or change orders</li>
+    </ul>
+    <details>
+     <summary>How to get your token (2 minutes)</summary>
+     <ol>
+      <li>Log in at <a href="https://account.upstox.com/developer/apps" target="_blank" rel="noopener">account.upstox.com/developer/apps</a>.</li>
+      <li>Open the <b>Analytics</b> tab, click <b>Generate Token</b> and confirm.</li>
+      <li>Copy the token, paste it below and click <b>Test &amp; save</b>.</li>
+     </ol>
+    </details>
+    <form id="upform" autocomplete="off">
+     <label for="k-upstox">Analytics Token</label><input id="k-upstox" name="token" type="password" autocomplete="new-password" spellcheck="false" placeholder="from the Analytics tab">
+     <div class="hint">The token is checked with Upstox before it is saved, in <code>data/settings.json</code> on the computer running the dashboard.</div>
+     <div class="msg" id="upmsg" style="margin-top:10px"></div>
+     <div class="row"><button class="btn p" id="save-upstox" type="submit">Test &amp; save</button><button class="btn" id="use-upstox" type="button">Use my Upstox</button><button class="btn" id="forget-upstox" type="button">Remove my token</button></div>
+    </form>
+   </div>
   </div>
  </div>
 </div>
@@ -154,10 +177,11 @@ html.dark{filter:invert(.92) hue-rotate(180deg)}
  <div class="seg">
   <button class="ch" id="ch-free" type="button"><span class="tick"></span><span>Free data <span class="bdg g">DELAYED</span><small>Yahoo + NSE · delayed a few seconds to 1 min</small></span></button>
   <button class="ch api" id="ch-api" type="button"><span class="tick"></span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>Your own Angel One API <span class="bdg b">FASTER</span><small>real-time · tick-by-tick, 4 updates a second</small></span></button>
+  <button class="ch api" id="ch-upstox" type="button"><span class="tick"></span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>Your own Upstox API <span class="bdg b">FASTER</span><small>real-time · tick-by-tick, 4 updates a second</small></span></button>
  </div>
  <span class="st"><i id="srcdot"></i><span id="srctxt">Free data</span> · <button class="how" id="srchow" type="button">How it works</button></span>
 </div>
-<div id="disc"><b>Educational software · not investment advice.</b> Everything on this page is computed on your own computer from public data (or your own Angel One feed, if you add it). Patterns and backtests are not recommendations. You are responsible for your own trades.</div>
+<div id="disc"><b>Educational software · not investment advice.</b> Everything on this page is computed on your own computer from public data (or your own broker feed, if you add one). Patterns and backtests are not recommendations. You are responsible for your own trades.</div>
 </div>
 <div id="boot">Loading the dashboard…</div>
 <div class="section" id="smart-host"></div>
@@ -210,7 +234,7 @@ window.RT = {};
   });
   draw();
 })();
-// ---------- Live prices: free public data or your own Angel One SmartAPI keys ----------
+// ---------- Live prices: free public data, or your own Angel One keys or Upstox token ----------
 (function livePrices() {
   const $ = id => document.getElementById(id), m = $("lpm");
   const post = async (url, body) => {
@@ -219,28 +243,34 @@ window.RT = {};
     if (!r.ok || d.ok === false) throw new Error(d.error || ("HTTP " + r.status));
     return d;
   };
-  const say = (t, ok) => { const e = $("lpmsg"); e.className = "msg " + (ok ? "ok" : "err"); e.textContent = t; };
+  const note = id => (t, ok) => { const e = $(id); e.className = "msg " + (ok ? "ok" : "err"); e.textContent = t; };
+  const say = note("lpmsg"), sayUp = note("upmsg");
+  const NAME = {angel: "Angel One", upstox: "Upstox"};
   let S = null;
   function draw(s) {
     S = s;
-    const angel = s.mode === "angel", live = angel && s.state === "live";
-    $("opt-free").classList.toggle("sel", !angel);
-    $("opt-angel").classList.toggle("sel", angel);
-    $("ch-free").classList.toggle("on", !angel);
-    $("ch-api").classList.toggle("on", angel);
+    const api = s.mode !== "free", live = api && s.state === "live", who = NAME[s.mode];
+    $("opt-free").classList.toggle("sel", !api);
+    $("opt-angel").classList.toggle("sel", s.mode === "angel");
+    $("opt-upstox").classList.toggle("sel", s.mode === "upstox");
+    $("ch-free").classList.toggle("on", !api);
+    $("ch-api").classList.toggle("on", s.mode === "angel");
+    $("ch-upstox").classList.toggle("on", s.mode === "upstox");
     $("srcdot").className = live ? "on" : "";
-    $("srctxt").textContent = angel ? (live ? `Real-time from your Angel One account · ${s.subscribed.toLocaleString("en-IN")} symbols` : (s.state === "error" ? "Angel One not connected, using free data" : "Connecting to Angel One…")) : "Using free data (delayed)";
+    $("srctxt").textContent = api ? (live ? `Real-time from your ${who} account · ${s.subscribed.toLocaleString("en-IN")} symbols` : (s.state === "error" ? `${who} not connected, using free data` : `Connecting to ${who}…`)) : "Using free data (delayed)";
     let now;
-    if (!angel) now = `Now using: <b>free public data</b> (Yahoo Finance and the NSE website).` + (s.has_keys ? " Your Angel One keys are saved but switched off." : "");
-    else if (live) now = `Now using: <b>your Angel One account</b>, real-time · ${s.subscribed.toLocaleString("en-IN")} symbols · ${s.ticks.toLocaleString("en-IN")} ticks received`;
-    else if (s.state === "error") now = `Using your Angel One account, but it is not connected: <b>${(s.error || "").replace(/[<>&]/g, "")}</b>. It retries on its own; free data is used meanwhile.`;
+    if (!api) now = `Now using: <b>free public data</b> (Yahoo Finance and the NSE website).` + (s.has_keys || s.has_upstox ? " Your saved broker keys are switched off." : "");
+    else if (live) now = `Now using: <b>your ${who} account</b>, real-time · ${s.subscribed.toLocaleString("en-IN")} symbols · ${s.ticks.toLocaleString("en-IN")} ticks received`;
+    else if (s.state === "error") now = `Using your ${who} account, but it is not connected: <b>${(s.error || "").replace(/[<>&]/g, "")}</b>. It retries on its own; free data is used meanwhile.`;
     else if (s.state === "library missing") now = `A library is missing: close the dashboard, run install.bat (Windows) or install.sh (Mac) again, then start it.`;
-    else now = `Connecting to your Angel One account…`;
+    else now = `Connecting to your ${who} account…`;
     $("lpnow").innerHTML = now;
-    $("use-free").disabled = !angel;
-    $("use-angel").style.display = s.has_keys && !angel ? "" : "none";
-    $("forget").style.display = s.has_keys ? "" : "none";
-    $("save-keys").textContent = s.has_keys ? "Test & save new keys" : "Test & save";
+    $("use-free").disabled = !api;
+    for (const [m, has, use, forget, save, what] of [["angel", s.has_keys, "use-angel", "forget", "save-keys", "keys"], ["upstox", s.has_upstox, "use-upstox", "forget-upstox", "save-upstox", "token"]]) {
+      $(use).style.display = has && s.mode !== m ? "" : "none";
+      $(forget).style.display = has ? "" : "none";
+      $(save).textContent = has ? `Test & save new ${what}` : "Test & save";
+    }
   }
   async function refresh() { try { draw(await (await fetch("/api/rt/status", {cache: "no-store"})).json()); } catch (e) {} }
   const open = () => { m.classList.add("on"); refresh(); };
@@ -249,32 +279,39 @@ window.RT = {};
     if (S && S.mode === "free") return open();
     try { draw(await post("/api/rt/mode", {mode: "free"})); } catch (e) { open(); say(e.message, false); }
   });
-  $("ch-api").addEventListener("click", async () => {
-    if (S && S.has_keys && S.mode !== "angel") { try { draw(await post("/api/rt/mode", {mode: "angel"})); return; } catch (e) {} }
-    open();
-    if (!S || !S.has_keys) setTimeout(() => document.getElementById("k-api").focus(), 50);
-  });
   m.addEventListener("click", e => { if (e.target === m || e.target.hasAttribute("data-close")) m.classList.remove("on"); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") m.classList.remove("on"); });
-  $("lpform").addEventListener("submit", async e => {
-    e.preventDefault();
-    const f = e.target, b = $("save-keys");
-    const keys = {api_key: f.api_key.value, client_code: f.client_code.value, mpin: f.mpin.value, totp_secret: f.totp_secret.value};
-    b.disabled = true; say("Checking your keys with Angel One…", true);
-    try {
-      draw(await post("/api/rt/keys", keys));
-      f.reset();
-      say("Saved. Angel One accepted your keys; real-time prices start in a few seconds.", true);
-    } catch (err) { say(err.message, false); }
-    b.disabled = false;
-  });
-  $("use-free").addEventListener("click", async () => { try { draw(await post("/api/rt/mode", {mode: "free"})); say("Switched to free public data.", true); } catch (e) { say(e.message, false); } });
-  $("use-angel").addEventListener("click", async () => { try { draw(await post("/api/rt/mode", {mode: "angel"})); say("Switched to your Angel One account.", true); } catch (e) { say(e.message, false); } });
-  $("forget").addEventListener("click", async () => {
-    try { draw(await post("/api/rt/forget")); say("Your keys were deleted from this computer. Using free data.", true); } catch (e) { say(e.message, false); }
-  });
+  const switchTo = async (mode, msg, done) => { try { draw(await post("/api/rt/mode", {mode})); msg(done, true); } catch (e) { msg(e.message, false); } };
+  $("use-free").addEventListener("click", () => switchTo("free", say, "Switched to free public data."));
+  // the same buttons for each broker
+  function broker({mode, chooser, has, form, save, use, forget, msg, first, body}) {
+    $(chooser).addEventListener("click", async () => {
+      if (S && S[has] && S.mode !== mode) { try { draw(await post("/api/rt/mode", {mode})); return; } catch (e) {} }
+      open();
+      if (!S || !S[has]) setTimeout(() => $(first).focus(), 50);
+    });
+    $(form).addEventListener("submit", async e => {
+      e.preventDefault();
+      const f = e.target, b = $(save);
+      b.disabled = true; msg(`Checking with ${NAME[mode]}…`, true);
+      try {
+        draw(await post("/api/rt/keys", body(f)));
+        f.reset();
+        msg(`Saved. ${NAME[mode]} accepted it; real-time prices start in a few seconds.`, true);
+      } catch (err) { msg(err.message, false); }
+      b.disabled = false;
+    });
+    $(use).addEventListener("click", () => switchTo(mode, msg, `Switched to your ${NAME[mode]} account.`));
+    $(forget).addEventListener("click", async () => {
+      try { draw(await post("/api/rt/forget", {provider: mode})); msg("Deleted from this computer.", true); } catch (e) { msg(e.message, false); }
+    });
+  }
+  broker({mode: "angel", chooser: "ch-api", has: "has_keys", form: "lpform", save: "save-keys", use: "use-angel", forget: "forget", msg: say, first: "k-api",
+          body: f => ({api_key: f.api_key.value, client_code: f.client_code.value, mpin: f.mpin.value, totp_secret: f.totp_secret.value})});
+  broker({mode: "upstox", chooser: "ch-upstox", has: "has_upstox", form: "upform", save: "save-upstox", use: "use-upstox", forget: "forget-upstox", msg: sayUp, first: "k-upstox",
+          body: f => ({provider: "upstox", token: f.token.value})});
   refresh();
-  setInterval(() => { if (m.classList.contains("on") || (S && S.mode === "angel" && S.state !== "live")) refresh(); }, 3000);
+  setInterval(() => { if (m.classList.contains("on") || (S && S.mode !== "free" && S.state !== "live")) refresh(); }, 3000);
   setInterval(refresh, 30000);
 })();
 (async () => {

@@ -88,6 +88,10 @@ on your computer in `data/settings.json`. They are sent to one place, Angel One'
 shows them again; the `data` folder is never uploaded to GitHub. Switch back to free data or delete your keys from the
 same panel at any time.
 
+**Upstox instead of Angel One:** open [account.upstox.com/developer/apps](https://account.upstox.com/developer/apps), go to the
+**Analytics** tab, generate the token (read-only, valid one year), click **Your own Upstox API** at the top of the dashboard and
+paste it. It is saved in `data/settings.json`, like the Angel One keys.
+
 ## What's inside
 - **Smart Money:** every F&O stock's move since the open, the waterfall of strongest and weakest stocks, sector chips,
   live tiles, and smart-money structure (break of structure, order blocks, fair-value gaps, liquidity sweeps).

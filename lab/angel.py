@@ -1,12 +1,13 @@
-"""Live prices from YOUR OWN Angel One SmartAPI account (optional).
+"""Live prices from YOUR OWN Angel One SmartAPI or Upstox account (optional). Upstox specifics: lab/upstox.py.
 
-Two ways to get prices, chosen on the page (button "Live prices", bottom right):
+Three ways to get prices, chosen on the page (button "Live prices", bottom right):
   free   - the default. Public data polled every few seconds (Yahoo Finance charts, NSE's public website).
   angel  - your own Angel One SmartAPI keys: one WebSocket 2.0 connection streams every tick for ~500 stocks
            and the indices, pushed to the page every 250 ms.
+  upstox - your own Upstox Analytics Token: the same, over the Upstox market data feed.
 
 Your keys are saved only on this computer, in data/settings.json (the data/ folder is never uploaded to GitHub:
-see .gitignore). They are sent to one place only: Angel One's own login server. They are never printed, logged,
+see .gitignore). They are sent only to the broker they belong to. They are never printed, logged,
 or sent back to the page. Market data only: this module never places orders."""
 import base64
 import hashlib
@@ -69,16 +70,26 @@ def has_keys(d=None):
     return all(_keys(d).values())
 
 
+def token(d=None):
+    """The Upstox Analytics Token."""
+    return str(((d if d is not None else _read()).get("upstox") or {}).get("token", "")).strip()
+
+
+def _ready(m, d=None):
+    return has_keys(d) if m == "angel" else bool(token(d)) if m == "upstox" else True
+
+
 def mode():
     d = _read()
     m = d.get("mode")
-    if m in ("free", "angel"):
+    if m in ("free", "angel", "upstox"):
         return m
     return "angel" if has_keys(d) else "free"
 
 
 def enabled():
-    return mode() == "angel" and has_keys()
+    m = mode()
+    return m != "free" and _ready(m)
 
 
 def _write(d):
@@ -104,36 +115,47 @@ def _write(d):
 
 def public_status():
     """What the page may see: the mode and the feed state. Never a key, not even part of one."""
-    return {"mode": mode(), "has_keys": has_keys(), "state": STATUS["state"], "error": STATUS["error"],
+    return {"mode": mode(), "has_keys": has_keys(), "has_upstox": bool(token()), "state": STATUS["state"], "error": STATUS["error"],
             "subscribed": STATUS["subscribed"], "ticks": STATUS["ticks"], "since": STATUS["since"],
             "library": websocket is not None}
 
 
 def set_mode(m):
-    if m not in ("free", "angel"):
-        raise ValueError("mode must be free or angel")
-    if m == "angel" and not has_keys():
-        raise ValueError("Save your Angel One keys first.")
-    d = _read()
-    _write({"mode": m, "angel": _keys(d)} if has_keys(d) else {"mode": m})
+    if m not in ("free", "angel", "upstox"):
+        raise ValueError("mode must be free, angel or upstox")
+    if not _ready(m):
+        raise ValueError("Save your Angel One keys first." if m == "angel" else "Save your Upstox token first.")
+    _write({**_read(), "mode": m})
     restart()
 
 
 def save_keys(k):
-    """Check the keys with a real Angel One login first; save them only if Angel One accepts them."""
-    keys = {f: str(k.get(f, "")).strip() for f in FIELDS}
-    missing = [f for f, v in keys.items() if not v]
-    if missing:
-        raise ValueError("Fill in every box: " + ", ".join(missing).replace("_", " "))
+    """Check the keys with the broker first; save them only if it accepts them."""
     if websocket is None:
         raise ValueError("A library is missing. Close the dashboard, run install.bat (Windows) or install.sh (Mac) again, then start it.")
-    _login(keys)                             # raises with Angel One's own message when the keys are wrong
-    _write({"mode": "angel", "angel": keys})
+    if k.get("provider") == "upstox":
+        t = str(k.get("token", "")).strip()
+        if not t:
+            raise ValueError("Paste your Upstox Analytics Token.")
+        from lab import upstox
+        upstox.check(t)
+        _write({**_read(), "mode": "upstox", "upstox": {"token": t}})
+    else:
+        keys = {f: str(k.get(f, "")).strip() for f in FIELDS}
+        missing = [f for f, v in keys.items() if not v]
+        if missing:
+            raise ValueError("Fill in every box: " + ", ".join(missing).replace("_", " "))
+        _login(keys)                         # raises with Angel One's own message when the keys are wrong
+        _write({**_read(), "mode": "angel", "angel": keys})
     restart()
 
 
-def forget_keys():
-    _write({"mode": "free"})
+def forget_keys(provider="angel"):
+    d = _read()
+    d.pop("upstox" if provider == "upstox" else "angel", None)
+    if d.get("mode") == (provider or "angel"):
+        d["mode"] = "free"
+    _write(d)
     restart()
 
 
@@ -220,8 +242,11 @@ class Feed:
         except Exception:
             return
         sym = self.by_token.get(k.pop("token"))
-        if not sym:
-            return
+        if sym:
+            self._apply(sym, k)
+
+    def _apply(self, sym, k):
+        """Store one tick (either broker)."""
         with _LOCK:
             cur = HUB.get(sym, {})
             cur.update({kk: v for kk, v in k.items() if v or kk == "ltp"})
@@ -294,7 +319,7 @@ def restart():
 
 
 def run(symbols_fn, log=print):
-    """Keep the feed up while the Angel One mode is on: log in each morning, reconnect with back-off.
+    """Keep the feed up while a broker is chosen: Angel One logs in each morning, reconnect with back-off.
     In the free mode it just waits, so switching on the page takes effect without a restart."""
     wait = 2
     while True:
@@ -306,7 +331,11 @@ def run(symbols_fn, log=print):
             _WAKE.clear()
             continue
         try:
-            f = _CUR["feed"] = Feed(symbols_fn(), log)
+            cls = Feed
+            if mode() == "upstox":
+                from lab import upstox
+                cls = upstox.Feed
+            f = _CUR["feed"] = cls(symbols_fn(), log)
             f.run_once()
             wait = 2
         except Exception as e:
@@ -324,7 +353,7 @@ def run(symbols_fn, log=print):
 
 
 def minute_closes(sym):
-    """Today's 1-minute closes for `sym` built from Angel One live ticks: {minute_epoch: close}, or {}."""
+    """Today's 1-minute closes for `sym` built from live broker ticks: {minute_epoch: close}, or {}."""
     with _LOCK:
         return dict(MIN.get(sym) or {})
 
