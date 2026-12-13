@@ -336,8 +336,10 @@ def run(symbols_fn, log=print):
                 from lab import upstox
                 cls = upstox.Feed
             f = _CUR["feed"] = cls(symbols_fn(), log)
-            f.run_once()
-            wait = 2
+            started = time.time()
+            f.run_once()                     # returns when the connection drops
+            if time.time() - started > 60:   # it held: retry quickly. Otherwise keep backing off
+                wait = 2
         except Exception as e:
             if enabled():
                 STATUS.update(state="error", error=str(e)[:160])

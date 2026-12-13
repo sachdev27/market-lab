@@ -31,6 +31,8 @@ from lab import angel as AN
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("MARKETLAB_PORT", "8810"))
 HOST = os.environ.get("MARKETLAB_HOST", "127.0.0.1")   # 0.0.0.0 only inside Docker
+# extra names keys may be saved from, comma separated. Only for a name that sits behind a login (Cloudflare Access)
+HOSTS = ("localhost", "127.0.0.1", *filter(None, os.environ.get("MARKETLAB_HOSTS", "").split(",")))
 _C = {}
 
 
@@ -421,8 +423,8 @@ class Handler(SimpleHTTPRequestHandler):
         posting to it through your browser)."""
         host = (self.headers.get("Host") or "").split(":")[0]
         origin = self.headers.get("Origin")
-        ok_host = host in ("localhost", "127.0.0.1")
-        ok_origin = origin is None or urlparse(origin).hostname in ("localhost", "127.0.0.1")
+        ok_host = host in HOSTS
+        ok_origin = origin is None or urlparse(origin).hostname in HOSTS
         return ok_host and ok_origin and self.headers.get("X-Requested-With") == "marketlab"
 
     def do_POST(self):
