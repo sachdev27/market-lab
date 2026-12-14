@@ -26,8 +26,13 @@
         delete: true
         rsync_opts: [--exclude=.git, --exclude=.venv, --exclude=data, --exclude=__pycache__, --exclude=.DS_Store]
 
-    - name: Build and start the app and the Cloudflare tunnel
-      ansible.builtin.command: docker compose --profile tunnel up -d --build
+    - name: Is the static-IP tunnel set up? (deploy/proxy.yml)
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.env.HOME }}/.ssh/marketlab-proxy/config"
+      register: proxy_config
+
+    - name: Build and start the app and the tunnels
+      ansible.builtin.command: docker compose --profile tunnel {{ '--profile proxy' if proxy_config.stat.exists else '' }} up -d --build
       args:
         chdir: "{{ app_dir }}"
       changed_when: true

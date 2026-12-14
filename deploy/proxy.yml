@@ -1,0 +1,120 @@
+# Outbound proxy on the static-IP instance (Oracle Linux 9), broker sites only.
+# It listens on the instance's loopback; the Mac mini reaches it through an SSH tunnel (compose service proxy-tunnel).
+#   ansible-playbook -i deploy/inventory.ini deploy/proxy.yml    then deploy with playbook.yml
+- name: A key on the Mac mini that is only for the tunnel (the private half never leaves it)
+  hosts: server
+  tasks:
+    - name: Folder for the tunnel key
+      ansible.builtin.file:
+        path: "{{ ansible_facts.env.HOME }}/.ssh/marketlab-proxy"
+        state: directory
+        mode: "0700"
+
+    - name: Make the key once
+      ansible.builtin.command: ssh-keygen -q -t ed25519 -N '' -C marketlab-proxy -f {{ ansible_facts.env.HOME }}/.ssh/marketlab-proxy/key
+      args:
+        creates: "{{ ansible_facts.env.HOME }}/.ssh/marketlab-proxy/key"
+
+    - name: Read the public half
+      ansible.builtin.slurp:
+        src: "{{ ansible_facts.env.HOME }}/.ssh/marketlab-proxy/key.pub"
+      register: pubkey
+
+- name: Broker proxy on the static IP
+  hosts: proxy
+  become: true
+  tasks:
+    - name: Extra swap (dnf runs out of memory on the 1 GB micro instance)
+      ansible.builtin.shell: |
+        dd if=/dev/zero of=/swapfile2 bs=1M count=1024
+        chmod 600 /swapfile2 && mkswap /swapfile2 && swapon /swapfile2
+        echo '/swapfile2 none swap sw 0 0' >> /etc/fstab
+      args:
+        creates: /swapfile2
+
+    - name: Install tinyproxy
+      ansible.builtin.command: dnf install -y --enablerepo=ol9_developer_EPEL tinyproxy
+      args:
+        creates: /usr/bin/tinyproxy
+
+    - name: Only these sites may be reached
+      ansible.builtin.copy:
+        dest: /etc/tinyproxy/filter
+        mode: "0644"
+        content: |
+          ^([a-z0-9-]+\.)*upstox\.com$
+          ^([a-z0-9-]+\.)*angelone\.in$
+          ^ifconfig\.me$
+      notify: Restart tinyproxy
+
+    - name: tinyproxy settings
+      ansible.builtin.copy:
+        dest: /etc/tinyproxy/tinyproxy.conf
+        mode: "0644"
+        content: |
+          User tinyproxy
+          Group tinyproxy
+          Port 8888
+          Listen 127.0.0.1
+          Allow 127.0.0.1
+          ConnectPort 443
+          Filter "/etc/tinyproxy/filter"
+          FilterExtended On
+          FilterDefaultDeny Yes
+          Timeout 600
+          MaxClients 20
+          LogLevel Notice
+          Syslog On
+      notify: Restart tinyproxy
+
+    - name: Start tinyproxy on boot
+      ansible.builtin.systemd_service:
+        name: tinyproxy
+        enabled: true
+        state: started
+
+    # restrict alone still allows commands, hence command=. permitlisten on a root-only port blocks -R.
+    - name: Let the tunnel key reach the proxy port and nothing else
+      ansible.posix.authorized_key:
+        user: "{{ ansible_user }}"
+        key: "{{ hostvars[groups.server[0]].pubkey.content | b64decode }}"
+        key_options: 'restrict,port-forwarding,permitopen="127.0.0.1:8888",permitlisten="localhost:1",command="/bin/false"'
+
+    - name: This instance's host key, so the tunnel can verify it
+      ansible.builtin.slurp:
+        src: /etc/ssh/ssh_host_ed25519_key.pub
+      register: hostkey
+
+  handlers:
+    - name: Restart tinyproxy
+      ansible.builtin.systemd_service:
+        name: tinyproxy
+        state: restarted
+
+- name: Tell the Mac mini where to connect
+  hosts: server
+  vars:
+    proxy: "{{ groups.proxy[0] }}"
+  tasks:
+    - name: Trusted host key
+      ansible.builtin.copy:
+        dest: "{{ ansible_facts.env.HOME }}/.ssh/marketlab-proxy/known_hosts"
+        mode: "0600"
+        content: "{{ hostvars[proxy].ansible_host }} {{ hostvars[proxy].hostkey.content | b64decode }}"
+
+    - name: SSH settings (paths are inside the container)
+      ansible.builtin.copy:
+        dest: "{{ ansible_facts.env.HOME }}/.ssh/marketlab-proxy/config"
+        mode: "0600"
+        content: |
+          Host proxy
+            HostName {{ hostvars[proxy].ansible_host }}
+            User {{ hostvars[proxy].ansible_user }}
+            IdentityFile /keys/key
+            IdentitiesOnly yes
+            UserKnownHostsFile /keys/known_hosts
+            StrictHostKeyChecking yes
+            LocalForward 0.0.0.0:8888 127.0.0.1:8888
+            ExitOnForwardFailure yes
+            ServerAliveInterval 30
+            ServerAliveCountMax 3

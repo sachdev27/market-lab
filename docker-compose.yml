@@ -21,3 +21,16 @@ services:
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}   # from .env (not in git)
     restart: unless-stopped
+
+  proxy-tunnel:                 # broker calls can leave through the static IP at http://proxy-tunnel:8888
+    mem_limit: 64m
+    cpus: 0.25
+    build:
+      dockerfile_inline: |
+        FROM python:3.12-slim
+        RUN apt-get update && apt-get install -y --no-install-recommends openssh-client && rm -rf /var/lib/apt/lists/*
+    profiles: [proxy]           # server only, after deploy/proxy.yml has written the key folder
+    command: ssh -F /keys/config -N proxy
+    volumes:
+      - ${HOME}/.ssh/marketlab-proxy:/keys:ro
+    restart: unless-stopped
